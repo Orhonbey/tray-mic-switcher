@@ -17,6 +17,7 @@ Virtual audio software such as SteelSeries Sonar can take over the default micro
 | **PUBG için mikrofon** – *Mic for PUBG* | Assigns a dedicated mic to PUBG (`TslGame.exe`) and applies it automatically every time the game starts. |
 | **Açık uygulamaya mikrofon ata** – *Assign mic to an open app* | Gives any windowed app (Discord, a browser, …) its own mic. Same as *Volume mixer → app → Input device* in Windows 11. |
 | **Tüm uygulama atamalarını sıfırla** – *Reset all app assignments* | Same as the "Reset" button in the Windows volume mixer. Asks for confirmation first. |
+| **Windows açılışında başlat** – *Start with Windows* | Starts the app automatically when you sign in to Windows. One click to turn on or off. |
 | **Windows ses ayarlarını aç** – *Open Windows sound settings* | Opens the Recording tab of the classic Sound dialog. |
 | **Çıkış** – *Exit* | Closes the app. |
 
@@ -24,13 +25,9 @@ Virtual audio software such as SteelSeries Sonar can take over the default micro
 
 1. Download `MikrofonSecici.exe` from the [Releases](../../releases) page and put it in a permanent folder.
 2. Double-click to run. The icon (a white mic on a blue circle) appears next to the clock; if you don't see it, check the `^` overflow arrow.
-3. To start it with Windows, put `baslangica-ekle.ps1` in the same folder as the exe and run:
+3. To start it with Windows, click the icon and tick **Windows açılışında başlat** (*Start with Windows*). Click it again to turn it off.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\baslangica-ekle.ps1
-   ```
-
-   To undo: Task Manager → Startup apps → MikrofonSecici → Disable.
+   It uses your user's `Run` registry entry, so no admin rights are needed. From a script: `MikrofonSecici.exe --baslangic ac` (on) or `--baslangic kapat` (off).
 
 ## Performance
 

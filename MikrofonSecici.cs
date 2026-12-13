@@ -126,6 +126,7 @@ class App : ApplicationContext {
     public App() {
         cfgPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ayarlar.txt");
         LoadCfg();
+        try { Baslangic.YoluGuncelle(); } catch { }
 
         menu = new ContextMenuStrip();
         menu.Opening += delegate(object s, System.ComponentModel.CancelEventArgs e) { Build(); e.Cancel = false; };
@@ -197,6 +198,20 @@ class App : ApplicationContext {
             SaveCfg();
         };
         menu.Items.Add(k);
+
+        ToolStripMenuItem auto = new ToolStripMenuItem("Windows açılışında başlat");
+        try { auto.Checked = Baslangic.Acik(); } catch { }
+        auto.Click += delegate {
+            bool on = !auto.Checked;
+            try {
+                Baslangic.Ayarla(on);
+                tray.ShowBalloonTip(2000, on ? "Açılışta başlayacak" : "Açılışta başlamayacak",
+                    on ? "Windows açılınca Mikrofon Seçici kendiliğinden başlar." : "Otomatik başlatma kapatıldı.", ToolTipIcon.Info);
+            } catch (Exception ex) {
+                tray.ShowBalloonTip(3000, "Ayar değiştirilemedi", ex.Message, ToolTipIcon.Error);
+            }
+        };
+        menu.Items.Add(auto);
 
         ToolStripMenuItem settings = new ToolStripMenuItem("Windows ses ayarlarını aç");
         settings.Click += delegate { try { Process.Start("control.exe", "mmsys.cpl,,1"); } catch { } };
@@ -412,7 +427,12 @@ class App : ApplicationContext {
 
 static class Program {
     [STAThread]
-    static void Main() {
+    static void Main(string[] args) {
+        // Komut satırı: MikrofonSecici.exe --baslangic ac|kapat  (simge açmadan ayarlar ve çıkar)
+        if (args.Length == 2 && args[0] == "--baslangic") {
+            try { Baslangic.Ayarla(args[1] == "ac"); Environment.Exit(0); }
+            catch { Environment.Exit(1); }
+        }
         bool created;
         Mutex m = new Mutex(true, "MikrofonSecici_TekKopya", out created);
         if (!created) return; // zaten çalışıyor

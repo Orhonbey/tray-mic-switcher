@@ -13,18 +13,15 @@ SteelSeries Sonar gibi sanal ses yazılımları varsayılan mikrofonu kendine ç
 - **PUBG için mikrofon:** PUBG'ye (`TslGame.exe`) ayrı bir mikrofon atar. Oyun her açıldığında otomatik uygular.
 - **Açık uygulamaya mikrofon ata:** Pencereli herhangi bir uygulamaya (Discord, tarayıcı vb.) ayrı mikrofon atar. Windows 11'deki *Ses karıştırıcı → uygulama → Giriş aygıtı* ayarının aynısı.
 - **Tüm uygulama atamalarını sıfırla:** Windows'un Ses karıştırıcısındaki "Sıfırla" düğmesiyle aynı.
+- **Windows açılışında başlat:** Windows'a girişte program kendiliğinden başlar. Tek tıkla açılır ya da kapanır.
 
 ## Kurulum
 
 1. [Sürümler (Releases)](../../releases) sayfasından `MikrofonSecici.exe`'yi indir ve kalıcı bir klasöre koy.
 2. Çift tıklayıp çalıştır. Simge saatin yanında çıkar; görünmüyorsa `^` okuna bak.
-3. Windows açılışında kendiliğinden başlasın istiyorsan `baslangica-ekle.ps1`'i exe ile aynı klasöre koyup çalıştır:
+3. Windows açılışında kendiliğinden başlasın istiyorsan simgeye tıkla ve **Windows açılışında başlat**'ı işaretle. Kapatmak için yine tıkla.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\baslangica-ekle.ps1
-   ```
-
-   Kaldırmak için: Görev Yöneticisi → Başlangıç uygulamaları → MikrofonSecici → Devre dışı bırak.
+   Kullanıcının kendi `Run` kaydını kullanır, yönetici izni gerekmez. Betikten: `MikrofonSecici.exe --baslangic ac` (aç) ya da `--baslangic kapat` (kapat).
 
 ## Performans
 
