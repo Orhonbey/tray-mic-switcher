@@ -1,0 +1,8 @@
+# Derlenen program (GitHub sürümlerinde (Releases) paylaşılır)
+*.exe
+
+# Kişisel ayarlar (bu bilgisayardaki mikrofon kimlikleri)
+ayarlar.txt
+
+# Eski kopyalar
+/MikrofonSecici/
