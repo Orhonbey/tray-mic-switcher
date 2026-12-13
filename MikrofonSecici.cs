@@ -49,54 +49,69 @@ interface IPolicyConfig {
 
 class Mic { public string Id; public string Name; }
 
+// Windows ses nesneleri iş biter bitmez bırakılır (Rel); çöp toplayıcıyı beklemez.
 static class Audio {
     const int eCapture = 1, ACTIVE = 1;
     [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT pv);
 
+    static IMMDeviceEnumerator enumerator; // bir kez oluşturulur, hep kullanılır
+    static IMMDeviceEnumerator En() {
+        if (enumerator == null) enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        return enumerator;
+    }
+
+    public static void Rel(object o) {
+        if (o != null && Marshal.IsComObject(o)) Marshal.ReleaseComObject(o);
+    }
+
     static string NameOf(IMMDevice d) {
-        IPropertyStore ps;
-        if (d.OpenPropertyStore(0, out ps) != 0) return "?";
-        PKEY k = new PKEY { fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 };
-        PROPVARIANT v;
-        if (ps.GetValue(ref k, out v) != 0) return "?";
-        string s = v.vt == 31 ? Marshal.PtrToStringUni(v.p) : "?";
-        PropVariantClear(ref v);
-        return s;
+        IPropertyStore ps = null;
+        try {
+            if (d.OpenPropertyStore(0, out ps) != 0) return "?";
+            PKEY k = new PKEY { fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 };
+            PROPVARIANT v;
+            if (ps.GetValue(ref k, out v) != 0) return "?";
+            string s = v.vt == 31 ? Marshal.PtrToStringUni(v.p) : "?";
+            PropVariantClear(ref v);
+            return s;
+        } finally { Rel(ps); }
     }
 
     public static List<Mic> Mics() {
         List<Mic> list = new List<Mic>();
-        IMMDeviceEnumerator en = (IMMDeviceEnumerator)new MMDeviceEnumerator();
-        IMMDeviceCollection col;
-        if (en.EnumAudioEndpoints(eCapture, ACTIVE, out col) != 0) return list;
-        int n; col.GetCount(out n);
-        for (int i = 0; i < n; i++) {
-            IMMDevice d; col.Item(i, out d);
-            string id; d.GetId(out id);
-            list.Add(new Mic { Id = id, Name = NameOf(d) });
-        }
+        IMMDeviceCollection col = null;
+        try {
+            if (En().EnumAudioEndpoints(eCapture, ACTIVE, out col) != 0) return list;
+            int n; col.GetCount(out n);
+            for (int i = 0; i < n; i++) {
+                IMMDevice d = null;
+                try {
+                    col.Item(i, out d);
+                    string id; d.GetId(out id);
+                    list.Add(new Mic { Id = id, Name = NameOf(d) });
+                } finally { Rel(d); }
+            }
+        } finally { Rel(col); }
         return list;
     }
 
-    public static string DefaultId() {
-        IMMDeviceEnumerator en = (IMMDeviceEnumerator)new MMDeviceEnumerator();
-        IMMDevice d;
-        if (en.GetDefaultAudioEndpoint(eCapture, 0, out d) != 0 || d == null) return null;
-        string id; d.GetId(out id);
-        return id;
+    // role: 0 = varsayılan, 2 = iletişim
+    public static string DefaultId(int role) {
+        IMMDevice d = null;
+        try {
+            if (En().GetDefaultAudioEndpoint(eCapture, role, out d) != 0 || d == null) return null;
+            string id; d.GetId(out id);
+            return id;
+        } finally { Rel(d); }
     }
 
-    public static bool CommsMatches(string id) {
-        IMMDeviceEnumerator en = (IMMDeviceEnumerator)new MMDeviceEnumerator();
-        IMMDevice d;
-        if (en.GetDefaultAudioEndpoint(eCapture, 2, out d) != 0 || d == null) return false;
-        string cid; d.GetId(out cid);
-        return cid == id;
-    }
+    public static string DefaultId() { return DefaultId(0); }
 
     public static void SetDefault(string id) {
         IPolicyConfig p = (IPolicyConfig)new PolicyConfigClient();
-        for (int role = 0; role < 3; role++) p.SetDefaultEndpoint(id, role); // konsol, multimedya, iletişim
+        try {
+            for (int role = 0; role < 3; role++) p.SetDefaultEndpoint(id, role); // konsol, multimedya, iletişim
+        } finally { Rel(p); }
     }
 }
 
@@ -134,8 +149,18 @@ class App : ApplicationContext {
         timer.Start();
     }
 
+    Font bold; // kalın yazı tipi bir kez oluşturulur
+    Font Bold() {
+        if (bold == null) bold = new Font(menu.Font, FontStyle.Bold);
+        return bold;
+    }
+
     void Build() {
+        // eski menü öğelerini hemen bırak
+        ToolStripItem[] old = new ToolStripItem[menu.Items.Count];
+        menu.Items.CopyTo(old, 0);
         menu.Items.Clear();
+        foreach (ToolStripItem o in old) o.Dispose();
         ToolStripMenuItem head = new ToolStripMenuItem("Mikrofon seç");
         head.Enabled = false;
         menu.Items.Add(head);
@@ -154,7 +179,7 @@ class App : ApplicationContext {
             Mic mic = m;
             ToolStripMenuItem it = new ToolStripMenuItem(mic.Name);
             it.Checked = mic.Id == def;
-            if (it.Checked) it.Font = new Font(it.Font, FontStyle.Bold);
+            if (it.Checked) it.Font = Bold();
             it.Click += delegate { Choose(mic); };
             menu.Items.Add(it);
         }
@@ -188,9 +213,12 @@ class App : ApplicationContext {
     string pubgMicId;      // PUBG'ye atanacak mikrofon; null = otomatik ayar kapalı
     int lastPubgPid;
 
-    static Process FindProc(string name) {
+    // Sürecin kimliği (yoksa 0); Process nesneleri hemen bırakılır
+    static int FindPid(string name) {
         Process[] ps = Process.GetProcessesByName(name);
-        return ps.Length > 0 ? ps[0] : null;
+        int pid = ps.Length > 0 ? ps[0].Id : 0;
+        foreach (Process p in ps) p.Dispose();
+        return pid;
     }
 
     static ToolStripMenuItem Info(string text) {
@@ -201,8 +229,7 @@ class App : ApplicationContext {
 
     ToolStripMenuItem PubgMenu(List<Mic> mics) {
         ToolStripMenuItem root = new ToolStripMenuItem("PUBG için mikrofon");
-        Process pubg = FindProc(PubgExe);
-        root.DropDownItems.Add(Info(pubg != null ? "PUBG açık" : "PUBG kapalı: seçim oyun açılınca uygulanır"));
+        root.DropDownItems.Add(Info(FindPid(PubgExe) != 0 ?"PUBG açık" : "PUBG kapalı: seçim oyun açılınca uygulanır"));
         root.DropDownItems.Add(new ToolStripSeparator());
         foreach (Mic m in mics) {
             Mic mic = m;
@@ -212,8 +239,8 @@ class App : ApplicationContext {
                 pubgMicId = mic.Id;
                 lastPubgPid = 0;
                 SaveCfg();
-                Process p = FindProc(PubgExe);
-                if (p != null) AssignToApp(p.Id, mic, "PUBG");
+                int pid = FindPid(PubgExe);
+                if (pid != 0) AssignToApp(pid, mic, "PUBG");
                 else tray.ShowBalloonTip(2500, "PUBG mikrofonu kaydedildi", mic.Name + "\nOyun açılınca otomatik ayarlanacak.", ToolTipIcon.Info);
             };
             root.DropDownItems.Add(it);
@@ -229,24 +256,27 @@ class App : ApplicationContext {
     // ---------- Açık uygulamalar ----------
     ToolStripMenuItem AppsMenu(List<Mic> mics) {
         ToolStripMenuItem root = new ToolStripMenuItem("Açık uygulamaya mikrofon ata");
-        SortedDictionary<string, Process> apps = new SortedDictionary<string, Process>(StringComparer.OrdinalIgnoreCase);
-        int self = Process.GetCurrentProcess().Id;
+        // ad -> (kimlik, pencere başlığı); Process nesneleri hemen bırakılır
+        SortedDictionary<string, KeyValuePair<int, string>> apps = new SortedDictionary<string, KeyValuePair<int, string>>(StringComparer.OrdinalIgnoreCase);
+        int self;
+        using (Process me = Process.GetCurrentProcess()) self = me.Id;
         foreach (Process p in Process.GetProcesses()) {
             try {
                 if (p.Id == self || p.MainWindowHandle == IntPtr.Zero || p.MainWindowTitle.Length == 0) continue;
-                if (!apps.ContainsKey(p.ProcessName)) apps.Add(p.ProcessName, p);
-            } catch { }
+                if (!apps.ContainsKey(p.ProcessName)) apps.Add(p.ProcessName, new KeyValuePair<int, string>(p.Id, p.MainWindowTitle));
+            } catch {
+            } finally { p.Dispose(); }
         }
         if (apps.Count == 0) root.DropDownItems.Add(Info("Açık uygulama bulunamadı"));
-        foreach (KeyValuePair<string, Process> kv in apps) {
-            int pid = kv.Value.Id;
-            string title = kv.Value.MainWindowTitle;
+        foreach (KeyValuePair<string, KeyValuePair<int, string>> kv in apps) {
+            int pid = kv.Value.Key;
+            string title = kv.Value.Value;
             if (title.Length > 40) title = title.Substring(0, 37) + "...";
             string label = kv.Key + "  (" + title + ")";
             ToolStripMenuItem app = new ToolStripMenuItem(label);
             string current = null;
             try { current = UygulamaMikrofonu.Oku(pid); } catch { }
-            if (current != null) app.Font = new Font(app.Font, FontStyle.Bold);
+            if (current != null) app.Font = Bold();
             foreach (Mic m in mics) {
                 Mic mic = m;
                 ToolStripMenuItem it = new ToolStripMenuItem(mic.Name);
@@ -286,15 +316,15 @@ class App : ApplicationContext {
         }
     }
 
-    void PubgTick() {
+    void PubgTick(List<Mic> mics) {
         if (pubgMicId == null) return;
-        Process p = FindProc(PubgExe);
-        if (p == null) { lastPubgPid = 0; return; }
-        if (p.Id == lastPubgPid) return;
-        lastPubgPid = p.Id;
-        if (UygulamaMikrofonu.Oku(p.Id) == pubgMicId) return; // zaten doğru
-        foreach (Mic m in Audio.Mics()) {
-            if (m.Id == pubgMicId) { AssignToApp(p.Id, m, "PUBG"); return; }
+        int pid = FindPid(PubgExe);
+        if (pid == 0) { lastPubgPid = 0; return; }
+        if (pid == lastPubgPid) return;
+        lastPubgPid = pid;
+        if (UygulamaMikrofonu.Oku(pid) == pubgMicId) return; // zaten doğru
+        foreach (Mic m in mics) {
+            if (m.Id == pubgMicId) { AssignToApp(pid, m, "PUBG"); return; }
         }
     }
 
@@ -309,34 +339,38 @@ class App : ApplicationContext {
         }
     }
 
+    // Her 3 saniyede: mikrofon listesi ve varsayılan bir kez okunur, her iş bunu kullanır
     void Tick() {
+        List<Mic> mics;
+        try { mics = Audio.Mics(); } catch { return; }
         try {
-            if (keep && keepId != null) {
-                string def = Audio.DefaultId();
-                if (def != keepId || !Audio.CommsMatches(keepId)) {
-                    foreach (Mic m in Audio.Mics()) {
-                        if (m.Id == keepId) { // takılı değilse dokunma
-                            Audio.SetDefault(keepId);
-                            tray.ShowBalloonTip(2000, "Mikrofon geri alındı", m.Name, ToolTipIcon.Info);
-                            break;
-                        }
+            string def = Audio.DefaultId();
+            if (keep && keepId != null && (def != keepId || Audio.DefaultId(2) != keepId)) {
+                foreach (Mic m in mics) {
+                    if (m.Id == keepId) { // takılı değilse dokunma
+                        Audio.SetDefault(keepId);
+                        def = keepId;
+                        tray.ShowBalloonTip(2000, "Mikrofon geri alındı", m.Name, ToolTipIcon.Info);
+                        break;
                     }
                 }
             }
-            UpdateTip();
+            SetTip(mics, def);
         } catch { }
-        try { PubgTick(); } catch { }
+        try { PubgTick(mics); } catch { }
     }
 
     void UpdateTip() {
+        try { SetTip(Audio.Mics(), Audio.DefaultId()); } catch { }
+    }
+
+    string lastTip;
+    void SetTip(List<Mic> mics, string def) {
         string name = "yok";
-        try {
-            string def = Audio.DefaultId();
-            foreach (Mic m in Audio.Mics()) if (m.Id == def) name = m.Name;
-        } catch { }
+        foreach (Mic m in mics) if (m.Id == def) name = m.Name;
         string tip = "Mikrofon: " + name;
         if (tip.Length > 63) tip = tip.Substring(0, 60) + "...";
-        tray.Text = tip;
+        if (tip != lastTip) { tray.Text = tip; lastTip = tip; } // yalnız değişince
     }
 
     void LoadCfg() {
@@ -360,7 +394,7 @@ class App : ApplicationContext {
             g.Clear(Color.Transparent);
             using (SolidBrush bg = new SolidBrush(Color.FromArgb(37, 120, 210))) g.FillEllipse(bg, 0, 0, 31, 31);
             using (GraphicsPath p = new GraphicsPath()) { // mikrofon kapsülü
-                int x = 11, y = 5, w = 10, h = 15, r = 10;
+                int x = 11, y = 5, h = 15, r = 10;
                 p.AddArc(x, y, r, r, 180, 180);
                 p.AddArc(x, y + h - r, r, r, 0, 180);
                 p.CloseFigure();

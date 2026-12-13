@@ -30,8 +30,9 @@ SteelSeries Sonar gibi sanal ses yazılımları varsayılan mikrofonu kendine ç
 
 Çok hafif. 20 çekirdekli bir dizüstünde, bildirim alanında beklerken ölçüldü:
 
-- **İşlemci:** 30 saniyede yaklaşık 16 ms işlemci süresi (makinenin ~%0,003'ü).
-- **Bellek:** yaklaşık 30 MB özel, 46 MB çalışma kümesi (çoğu .NET çalışma ortamı).
+- **İşlemci:** makinenin %0,01'inin çok altında (140 saniyede yaklaşık 125 ms işlemci süresi).
+- **Bellek:** yaklaşık 26 MB özel (çoğu .NET çalışma ortamı), zamanla artmaz.
+- **Windows kaynakları (handle):** sabit (~318); ses ve süreç nesneleri iş biter bitmez bırakılır.
 - Ses durumunu 3 saniyede bir kontrol eder; mikrofonu dinlemez, ses işlemez.
 
 ## Kaynaktan derleme

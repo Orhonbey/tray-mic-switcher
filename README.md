@@ -36,9 +36,10 @@ Virtual audio software such as SteelSeries Sonar can take over the default micro
 
 It is very light. Measured on a 20-core laptop while idle in the tray:
 
-- **CPU:** about 16 ms of CPU time per 30 seconds (~0.003% of the machine).
-- **Memory:** about 30 MB private, 46 MB working set (most of it is the .NET runtime).
-- It checks the audio state every 3 seconds; it does not poll the microphone or process audio.
+- **CPU:** well under 0.01% of the machine (about 125 ms of CPU time over 140 seconds).
+- **Memory:** about 26 MB private (most of it is the .NET runtime), stable over time.
+- **Handles:** stable (~318); Windows audio and process objects are released right after use.
+- It checks the audio state every 3 seconds; it does not listen to the microphone or process audio.
 
 ## Build from source
 
