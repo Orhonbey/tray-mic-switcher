@@ -40,3 +40,7 @@ derle.cmd
 - Program yalnız Windows'un ses ayarlarını değiştirir, oyunların belleğine ya da dosyalarına dokunmaz.
 
 Ayarlar exe'nin yanındaki `ayarlar.txt` dosyasında tutulur.
+
+## Lisans
+
+MIT. Ayrıntılar için [LICENSE](LICENSE) dosyasına bak.
