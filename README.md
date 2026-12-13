@@ -1,46 +1,62 @@
-# Mikrofon Seçici
+# Tray Mic Switcher
 
-Windows için küçük bir program. Bildirim alanında, saatin yanında durur. Tıklayınca mikrofonlar listelenir, seçtiğin mikrofon Windows'un varsayılanı olur.
+**English** | [Türkçe](README.tr.md)
 
-SteelSeries Sonar gibi sanal ses yazılımları varsayılan mikrofonu kendine çektiğinde, kulaklık takılı değilken mikrofon çalışmaz. Bu program o sorunu çözmek için yazıldı.
+A tiny Windows app that sits in the notification area, next to the clock. Click it to see your microphones; the one you pick becomes the Windows default.
 
-## Özellikler
+Virtual audio software such as SteelSeries Sonar can take over the default microphone. When the headset is not plugged in, your mic then stops working. This app was written to fix that.
 
-- **Mikrofon seç:** Takılı mikrofonları listeler, seçtiğini Windows'un varsayılan ve iletişim mikrofonu yapar.
-- **Seçimi koru:** Başka bir program varsayılan mikrofonu değiştirirse 3 saniye içinde geri alır. Seçilen mikrofon takılı değilse dokunmaz.
-- **PUBG için mikrofon:** PUBG'ye (`TslGame.exe`) ayrı bir mikrofon atar. Oyun her açıldığında otomatik uygular.
-- **Açık uygulamaya mikrofon ata:** Pencereli herhangi bir uygulamaya (Discord, tarayıcı vb.) ayrı mikrofon atar. Windows 11'deki *Ses karıştırıcı → uygulama → Giriş aygıtı* ayarının aynısı.
-- **Tüm uygulama atamalarını sıfırla:** Windows'un Ses karıştırıcısındaki "Sıfırla" düğmesiyle aynı.
+> The app's interface is in Turkish. The menu items are explained in English below.
 
-## Kurulum
+## Features
 
-1. [Sürümler (Releases)](../../releases) sayfasından `MikrofonSecici.exe`'yi indir ve kalıcı bir klasöre koy.
-2. Çift tıklayıp çalıştır. Simge saatin yanında çıkar; görünmüyorsa `^` okuna bak.
-3. Windows açılışında kendiliğinden başlasın istiyorsan `baslangica-ekle.ps1`'i exe ile aynı klasöre koyup çalıştır:
+| Menu item (Turkish) | What it does |
+| --- | --- |
+| *(microphone list)* | Lists the active microphones. The one you click becomes the default and communications mic. |
+| **Seçimi koru** – *Keep selection* | If another program changes the default mic, the app switches it back within 3 seconds. Does nothing while the chosen mic is unplugged. |
+| **PUBG için mikrofon** – *Mic for PUBG* | Assigns a dedicated mic to PUBG (`TslGame.exe`) and applies it automatically every time the game starts. |
+| **Açık uygulamaya mikrofon ata** – *Assign mic to an open app* | Gives any windowed app (Discord, a browser, …) its own mic. Same as *Volume mixer → app → Input device* in Windows 11. |
+| **Tüm uygulama atamalarını sıfırla** – *Reset all app assignments* | Same as the "Reset" button in the Windows volume mixer. Asks for confirmation first. |
+| **Windows ses ayarlarını aç** – *Open Windows sound settings* | Opens the Recording tab of the classic Sound dialog. |
+| **Çıkış** – *Exit* | Closes the app. |
+
+## Install
+
+1. Download `MikrofonSecici.exe` from the [Releases](../../releases) page and put it in a permanent folder.
+2. Double-click to run. The icon (a white mic on a blue circle) appears next to the clock; if you don't see it, check the `^` overflow arrow.
+3. To start it with Windows, put `baslangica-ekle.ps1` in the same folder as the exe and run:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\baslangica-ekle.ps1
    ```
 
-   Kaldırmak için: Görev Yöneticisi → Başlangıç uygulamaları → MikrofonSecici → Devre dışı bırak.
+   To undo: Task Manager → Startup apps → MikrofonSecici → Disable.
 
-## Kaynaktan derleme
+## Performance
 
-Ek bir şey kurmaya gerek yok. Windows'un içindeki .NET Framework derleyicisi yeter:
+It is very light. Measured on a 20-core laptop while idle in the tray:
+
+- **CPU:** about 16 ms of CPU time per 30 seconds (~0.003% of the machine).
+- **Memory:** about 30 MB private, 46 MB working set (most of it is the .NET runtime).
+- It checks the audio state every 3 seconds; it does not poll the microphone or process audio.
+
+## Build from source
+
+Nothing to install. The .NET Framework compiler that ships with Windows is enough:
 
 ```
 derle.cmd
 ```
 
-## Bilinen sınırlar
+## Known limitations
 
-- Uygulamaya özel mikrofon atama, Windows'un belgelenmemiş bir arayüzünü kullanır (EarTrumpet gibi programlar da bunu kullanır). Windows 10 21H2 ve sonrası gerekir; ileride bir Windows güncellemesiyle bozulabilir.
-- Windows tek bir uygulamanın atamasını kaldırmayı reddediyor; yalnız hepsini birden sıfırlamak mümkün.
-- Bazı oyunlar ve uygulamalar mikrofonu yalnız açılırken seçer; değişiklikten sonra yeniden başlatmak gerekebilir.
-- Program yalnız Windows'un ses ayarlarını değiştirir, oyunların belleğine ya da dosyalarına dokunmaz.
+- Per-app mic assignment uses an undocumented Windows interface (the same one EarTrumpet uses). It needs Windows 10 21H2 or later and could break with a future Windows update.
+- Windows refuses to remove a single app's assignment; only resetting all of them at once works.
+- Some games and apps pick the mic only at startup, so they may need a restart after a change.
+- The app only changes Windows audio settings; it never touches a game's memory or files.
 
-Ayarlar exe'nin yanındaki `ayarlar.txt` dosyasında tutulur.
+Settings are stored in `ayarlar.txt` next to the exe.
 
-## Lisans
+## License
 
-MIT. Ayrıntılar için [LICENSE](LICENSE) dosyasına bak.
+MIT. See [LICENSE](LICENSE).
