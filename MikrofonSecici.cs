@@ -1,5 +1,6 @@
 // Mikrofon Seçici: bildirim alanında (saatin yanında) durur.
 // Sağ ya da sol tıkla -> listeden mikrofonu seç -> Windows'un varsayılan mikrofonu olur.
+// Yanındaki hoparlör simgesi Hoparlor.cs dosyasındadır.
 // "Seçimi koru" açıksa başka bir program (ör. SteelSeries Sonar) değiştirirse geri alır.
 using System;
 using System.Collections.Generic;
@@ -47,11 +48,13 @@ interface IPolicyConfig {
 }
 [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")] class PolicyConfigClient { }
 
+// Ses aygıtı (mikrofon ya da hoparlör)
 class Mic { public string Id; public string Name; }
 
 // Windows ses nesneleri iş biter bitmez bırakılır (Rel); çöp toplayıcıyı beklemez.
 static class Audio {
-    const int eCapture = 1, ACTIVE = 1;
+    public const int Render = 0, Capture = 1; // hoparlör, mikrofon
+    const int ACTIVE = 1;
     [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT pv);
 
     static IMMDeviceEnumerator enumerator; // bir kez oluşturulur, hep kullanılır
@@ -77,11 +80,11 @@ static class Audio {
         } finally { Rel(ps); }
     }
 
-    public static List<Mic> Mics() {
+    public static List<Mic> List(int flow) {
         List<Mic> list = new List<Mic>();
         IMMDeviceCollection col = null;
         try {
-            if (En().EnumAudioEndpoints(eCapture, ACTIVE, out col) != 0) return list;
+            if (En().EnumAudioEndpoints(flow, ACTIVE, out col) != 0) return list;
             int n; col.GetCount(out n);
             for (int i = 0; i < n; i++) {
                 IMMDevice d = null;
@@ -96,16 +99,24 @@ static class Audio {
     }
 
     // role: 0 = varsayılan, 2 = iletişim
-    public static string DefaultId(int role) {
+    public static string DefaultId(int flow, int role) {
         IMMDevice d = null;
         try {
-            if (En().GetDefaultAudioEndpoint(eCapture, role, out d) != 0 || d == null) return null;
+            if (En().GetDefaultAudioEndpoint(flow, role, out d) != 0 || d == null) return null;
             string id; d.GetId(out id);
             return id;
         } finally { Rel(d); }
     }
 
-    public static string DefaultId() { return DefaultId(0); }
+    // Varsayılan aygıtın istenen arayüzü (ör. ses düzeyi); aygıt yoksa null
+    public static object ActivateDefault(int flow, Guid iid) {
+        IMMDevice d = null;
+        try {
+            if (En().GetDefaultAudioEndpoint(flow, 0, out d) != 0 || d == null) return null;
+            object o;
+            return d.Activate(ref iid, 23, IntPtr.Zero, out o) == 0 ? o : null; // 23 = CLSCTX_ALL
+        } finally { Rel(d); }
+    }
 
     public static void SetDefault(string id) {
         IPolicyConfig p = (IPolicyConfig)new PolicyConfigClient();
@@ -122,11 +133,12 @@ class App : ApplicationContext {
     string cfgPath;
     bool keep;
     string keepId;
+    Hoparlor hoparlor;
+    bool hopKeep; string hopKeepId; // ayar dosyasından okunan hoparlör ayarı
 
     public App() {
         cfgPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ayarlar.txt");
         LoadCfg();
-        try { Baslangic.YoluGuncelle(); } catch { }
 
         menu = new ContextMenuStrip();
         menu.Opening += delegate(object s, System.ComponentModel.CancelEventArgs e) { Build(); e.Cancel = false; };
@@ -136,18 +148,39 @@ class App : ApplicationContext {
         tray.Icon = MakeIcon();
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
-        tray.MouseUp += delegate(object s, MouseEventArgs e) {
-            if (e.Button == MouseButtons.Left) {
-                MethodInfo mi = typeof(NotifyIcon).GetMethod("ShowContextMenu", BindingFlags.Instance | BindingFlags.NonPublic);
-                if (mi != null) mi.Invoke(tray, null);
-            }
-        };
+        SolTiklaAc(tray);
         UpdateTip();
+        hoparlor = new Hoparlor(hopKeep, hopKeepId, SaveCfg, Cikis);
 
         timer = new System.Windows.Forms.Timer();
         timer.Interval = 3000;
-        timer.Tick += delegate { Tick(); };
+        timer.Tick += delegate { Tick(); hoparlor.Tick(); };
         timer.Start();
+    }
+
+    // Sol tık da sağ tık gibi menüyü açar
+    public static void SolTiklaAc(NotifyIcon t) {
+        t.MouseUp += delegate(object s, MouseEventArgs e) {
+            if (e.Button == MouseButtons.Left) {
+                MethodInfo mi = typeof(NotifyIcon).GetMethod("ShowContextMenu", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (mi != null) mi.Invoke(t, null);
+            }
+        };
+    }
+
+    // Eski menü öğelerini hemen bırak
+    public static void Temizle(ContextMenuStrip menu) {
+        ToolStripItem[] old = new ToolStripItem[menu.Items.Count];
+        menu.Items.CopyTo(old, 0);
+        menu.Items.Clear();
+        foreach (ToolStripItem o in old) o.Dispose();
+    }
+
+    void Cikis() {
+        timer.Stop();
+        tray.Visible = false;
+        hoparlor.Gizle();
+        Application.Exit();
     }
 
     Font bold; // kalın yazı tipi bir kez oluşturulur
@@ -157,18 +190,14 @@ class App : ApplicationContext {
     }
 
     void Build() {
-        // eski menü öğelerini hemen bırak
-        ToolStripItem[] old = new ToolStripItem[menu.Items.Count];
-        menu.Items.CopyTo(old, 0);
-        menu.Items.Clear();
-        foreach (ToolStripItem o in old) o.Dispose();
+        Temizle(menu);
         ToolStripMenuItem head = new ToolStripMenuItem("Mikrofon seç");
         head.Enabled = false;
         menu.Items.Add(head);
 
         List<Mic> mics;
         string def;
-        try { mics = Audio.Mics(); def = Audio.DefaultId(); }
+        try { mics = Audio.List(Audio.Capture); def = Audio.DefaultId(Audio.Capture, 0); }
         catch { mics = new List<Mic>(); def = null; }
 
         if (mics.Count == 0) {
@@ -194,7 +223,7 @@ class App : ApplicationContext {
         k.Checked = keep;
         k.Click += delegate {
             keep = !keep;
-            if (keep) keepId = Audio.DefaultId();
+            if (keep) keepId = Audio.DefaultId(Audio.Capture, 0);
             SaveCfg();
         };
         menu.Items.Add(k);
@@ -219,7 +248,7 @@ class App : ApplicationContext {
 
         menu.Items.Add(new ToolStripSeparator());
         ToolStripMenuItem exit = new ToolStripMenuItem("Çıkış");
-        exit.Click += delegate { timer.Stop(); tray.Visible = false; Application.Exit(); };
+        exit.Click += delegate { Cikis(); };
         menu.Items.Add(exit);
     }
 
@@ -236,7 +265,7 @@ class App : ApplicationContext {
         return pid;
     }
 
-    static ToolStripMenuItem Info(string text) {
+    public static ToolStripMenuItem Info(string text) {
         ToolStripMenuItem it = new ToolStripMenuItem(text);
         it.Enabled = false;
         return it;
@@ -357,10 +386,10 @@ class App : ApplicationContext {
     // Her 3 saniyede: mikrofon listesi ve varsayılan bir kez okunur, her iş bunu kullanır
     void Tick() {
         List<Mic> mics;
-        try { mics = Audio.Mics(); } catch { return; }
+        try { mics = Audio.List(Audio.Capture); } catch { return; }
         try {
-            string def = Audio.DefaultId();
-            if (keep && keepId != null && (def != keepId || Audio.DefaultId(2) != keepId)) {
+            string def = Audio.DefaultId(Audio.Capture, 0);
+            if (keep && keepId != null && (def != keepId || Audio.DefaultId(Audio.Capture, 2) != keepId)) {
                 foreach (Mic m in mics) {
                     if (m.Id == keepId) { // takılı değilse dokunma
                         Audio.SetDefault(keepId);
@@ -376,15 +405,20 @@ class App : ApplicationContext {
     }
 
     void UpdateTip() {
-        try { SetTip(Audio.Mics(), Audio.DefaultId()); } catch { }
+        try { SetTip(Audio.List(Audio.Capture), Audio.DefaultId(Audio.Capture, 0)); } catch { }
+    }
+
+    // Simgenin üstüne gelince çıkan yazı (Windows en çok 63 harf kabul eder)
+    public static string Ipucu(string baslik, List<Mic> list, string def) {
+        string name = "yok";
+        foreach (Mic m in list) if (m.Id == def) name = m.Name;
+        string tip = baslik + name;
+        return tip.Length > 63 ? tip.Substring(0, 60) + "..." : tip;
     }
 
     string lastTip;
     void SetTip(List<Mic> mics, string def) {
-        string name = "yok";
-        foreach (Mic m in mics) if (m.Id == def) name = m.Name;
-        string tip = "Mikrofon: " + name;
-        if (tip.Length > 63) tip = tip.Substring(0, 60) + "...";
+        string tip = Ipucu("Mikrofon: ", mics, def);
         if (tip != lastTip) { tray.Text = tip; lastTip = tip; } // yalnız değişince
     }
 
@@ -395,11 +429,18 @@ class App : ApplicationContext {
             keep = l.Length > 0 && l[0] == "koru";
             keepId = l.Length > 1 && l[1].Length > 0 ? l[1] : null;
             pubgMicId = l.Length > 2 && l[2].Length > 0 ? l[2] : null;
+            hopKeep = l.Length > 3 && l[3] == "koru";
+            hopKeepId = l.Length > 4 && l[4].Length > 0 ? l[4] : null;
         } catch { }
     }
 
     void SaveCfg() {
-        try { File.WriteAllLines(cfgPath, new string[] { keep ? "koru" : "serbest", keepId ?? "", pubgMicId ?? "" }); } catch { }
+        try {
+            File.WriteAllLines(cfgPath, new string[] {
+                keep ? "koru" : "serbest", keepId ?? "", pubgMicId ?? "",
+                hoparlor.Koru ? "koru" : "serbest", hoparlor.KoruId ?? ""
+            });
+        } catch { }
     }
 
     static Icon MakeIcon() {
@@ -438,6 +479,7 @@ static class Program {
         if (!created) return; // zaten çalışıyor
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        try { Baslangic.YoluGuncelle(); } catch { }
         Application.Run(new App());
         GC.KeepAlive(m);
     }

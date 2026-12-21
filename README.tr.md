@@ -2,11 +2,20 @@
 
 [English](README.md) | **Türkçe**
 
-Windows için küçük bir program. Bildirim alanında, saatin yanında durur. Tıklayınca mikrofonlar listelenir, seçtiğin mikrofon Windows'un varsayılanı olur.
+Windows için küçük bir program. Bildirim alanında, saatin yanında iki simge olarak durur: mavi mikrofon ve yeşil hoparlör. Tıklayınca aygıtlar listelenir, seçtiğin Windows'un varsayılanı olur. Hoparlör menüsünde ses kaydırıcısı da var.
 
 SteelSeries Sonar gibi sanal ses yazılımları varsayılan mikrofonu kendine çektiğinde, kulaklık takılı değilken mikrofon çalışmaz. Bu program o sorunu çözmek için yazıldı.
 
 ## Özellikler
+
+### Hoparlör simgesi (yeşil)
+
+- **Ses kaydırıcısı:** Tıkla, sürükle ya da üzerinde fare tekerleğini çevir. Ses kapalıysa kendiliğinden açılır.
+- **Sesi kapat:** Tek tıkla sessize alır, yine tıklayınca açar.
+- **Hoparlör seç:** Seçtiğini Windows'un varsayılan ve iletişim hoparlörü yapar.
+- **Seçimi koru:** Mikrofondaki gibi; başka bir program hoparlörü değiştirirse geri alır. Mikrofonunkinden ayrı açılıp kapanır.
+
+### Mikrofon simgesi (mavi)
 
 - **Mikrofon seç:** Takılı mikrofonları listeler, seçtiğini Windows'un varsayılan ve iletişim mikrofonu yapar.
 - **Seçimi koru:** Başka bir program varsayılan mikrofonu değiştirirse 3 saniye içinde geri alır. Seçilen mikrofon takılı değilse dokunmaz.
@@ -18,8 +27,8 @@ SteelSeries Sonar gibi sanal ses yazılımları varsayılan mikrofonu kendine ç
 ## Kurulum
 
 1. [Sürümler (Releases)](../../releases) sayfasından `MikrofonSecici.exe`'yi indir ve kalıcı bir klasöre koy.
-2. Çift tıklayıp çalıştır. Simge saatin yanında çıkar; görünmüyorsa `^` okuna bak.
-3. Windows açılışında kendiliğinden başlasın istiyorsan simgeye tıkla ve **Windows açılışında başlat**'ı işaretle. Kapatmak için yine tıkla.
+2. Çift tıklayıp çalıştır. Simgeler saatin yanında çıkar; görünmüyorsa `^` okuna bak, oradan saatin yanına sürükleyebilirsin.
+3. Windows açılışında kendiliğinden başlasın istiyorsan mikrofon simgesine tıkla ve **Windows açılışında başlat**'ı işaretle. Kapatmak için yine tıkla.
 
    Kullanıcının kendi `Run` kaydını kullanır, yönetici izni gerekmez. Betikten: `MikrofonSecici.exe --baslangic ac` (aç) ya da `--baslangic kapat` (kapat).
 
@@ -27,9 +36,10 @@ SteelSeries Sonar gibi sanal ses yazılımları varsayılan mikrofonu kendine ç
 
 Çok hafif. 20 çekirdekli bir dizüstünde, bildirim alanında beklerken ölçüldü:
 
-- **İşlemci:** makinenin %0,01'inin çok altında (140 saniyede yaklaşık 125 ms işlemci süresi).
-- **Bellek:** yaklaşık 26 MB özel (çoğu .NET çalışma ortamı), zamanla artmaz.
-- **Windows kaynakları (handle):** sabit (~318); ses ve süreç nesneleri iş biter bitmez bırakılır.
+- **İşlemci:** makinenin %0,01'inin çok altında (iki simgeyle, 30 saniyede yaklaşık 31 ms işlemci süresi).
+- **Bellek:** yaklaşık 31 MB özel (çoğu .NET çalışma ortamı).
+- **Windows kaynakları (handle):** sabit (~333); ses ve süreç nesneleri iş biter bitmez bırakılır.
+- **Menü açılışı:** hoparlör menüsü 8 aygıtla yaklaşık 40–70 ms.
 - Ses durumunu 3 saniyede bir kontrol eder; mikrofonu dinlemez, ses işlemez.
 
 ## Kaynaktan derleme

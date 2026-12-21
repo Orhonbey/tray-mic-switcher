@@ -2,13 +2,24 @@
 
 **English** | [Türkçe](README.tr.md)
 
-A tiny Windows app that sits in the notification area, next to the clock. Click it to see your microphones; the one you pick becomes the Windows default.
+A tiny Windows app that puts two icons in the notification area, next to the clock: a blue microphone and a green speaker. Click one to see your devices; the one you pick becomes the Windows default. The speaker menu also has a volume slider.
 
 Virtual audio software such as SteelSeries Sonar can take over the default microphone. When the headset is not plugged in, your mic then stops working. This app was written to fix that.
 
 > The app's interface is in Turkish. The menu items are explained in English below.
 
 ## Features
+
+### Speaker icon (green)
+
+| Menu item (Turkish) | What it does |
+| --- | --- |
+| *(volume slider)* | Click, drag, or scroll the mouse wheel over it. Changing the volume also unmutes. |
+| **Sesi kapat** – *Mute* | Mutes or unmutes the default speaker. |
+| *(speaker list)* | Lists the active speakers. The one you click becomes the default and communications speaker. |
+| **Seçimi koru** – *Keep selection* | Same as for the mic below, but switched on or off separately. |
+
+### Microphone icon (blue)
 
 | Menu item (Turkish) | What it does |
 | --- | --- |
@@ -24,8 +35,8 @@ Virtual audio software such as SteelSeries Sonar can take over the default micro
 ## Install
 
 1. Download `MikrofonSecici.exe` from the [Releases](../../releases) page and put it in a permanent folder.
-2. Double-click to run. The icon (a white mic on a blue circle) appears next to the clock; if you don't see it, check the `^` overflow arrow.
-3. To start it with Windows, click the icon and tick **Windows açılışında başlat** (*Start with Windows*). Click it again to turn it off.
+2. Double-click to run. The icons (a white mic on blue, a white speaker on green) appear next to the clock; if you don't see them, check the `^` overflow arrow and drag them out.
+3. To start it with Windows, click the microphone icon and tick **Windows açılışında başlat** (*Start with Windows*). Click it again to turn it off.
 
    It uses your user's `Run` registry entry, so no admin rights are needed. From a script: `MikrofonSecici.exe --baslangic ac` (on) or `--baslangic kapat` (off).
 
@@ -33,9 +44,10 @@ Virtual audio software such as SteelSeries Sonar can take over the default micro
 
 It is very light. Measured on a 20-core laptop while idle in the tray:
 
-- **CPU:** well under 0.01% of the machine (about 125 ms of CPU time over 140 seconds).
-- **Memory:** about 26 MB private (most of it is the .NET runtime), stable over time.
-- **Handles:** stable (~318); Windows audio and process objects are released right after use.
+- **CPU:** well under 0.01% of the machine (about 31 ms of CPU time over 30 seconds, with both icons).
+- **Memory:** about 31 MB private (most of it is the .NET runtime).
+- **Handles:** stable (~333); Windows audio and process objects are released right after use.
+- **Menu open time:** about 40–70 ms for the speaker menu with 8 devices.
 - It checks the audio state every 3 seconds; it does not listen to the microphone or process audio.
 
 ## Build from source

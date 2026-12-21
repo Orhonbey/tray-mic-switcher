@@ -42,7 +42,7 @@ public static class UygulamaMikrofonu {
         return factory;
     }
 
-    // micId: Audio.Mics() içindeki Id
+    // micId: Audio.List() içindeki Id
     public static void Ata(int pid, string micId) {
         string full = Prefix + micId + Suffix;
         IntPtr h;
